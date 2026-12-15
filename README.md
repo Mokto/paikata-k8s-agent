@@ -52,4 +52,6 @@ Without Helm, apply the latest `agent.yaml` again, or remove the agent with `kub
 
 ## Releases
 
-Renovate bumps the pinned scanner image and the chart's patch version. Each merge to `main` with a new chart version publishes the chart to `oci://ghcr.io/mokto/charts/paikata-agent` and attaches the rendered `agent.yaml` to a GitHub release.
+Renovate bumps the pinned scanner image and the chart's patch version, and merges the update once CI passes. CI installs the chart in a kind cluster with `test/e2e.sh` and requires a complete report with findings. Each merge to `main` with a new chart version publishes the chart to `oci://ghcr.io/mokto/charts/paikata-agent` and attaches the rendered `agent.yaml` to a GitHub release. Installed agents update only when you upgrade them.
+
+To run the check yourself, point `kubectl` at a disposable cluster and run `test/e2e.sh`.

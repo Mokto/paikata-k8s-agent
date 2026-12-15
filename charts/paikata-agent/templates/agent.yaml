@@ -1,0 +1,84 @@
+{{- if .Values.createNamespace }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Release.Namespace }}
+  labels: {pod-security.kubernetes.io/enforce: restricted}
+---
+{{- end }}
+{{- if and .Values.token (not .Values.existingSecret) }}
+apiVersion: v1
+kind: Secret
+metadata: {name: {{ .Release.Name }}, namespace: {{ .Release.Namespace }}}
+stringData:
+  header: {{ printf "Authorization: Bearer %s" .Values.token | quote }}
+---
+{{- end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: {{ .Release.Name }}, namespace: {{ .Release.Namespace }}}
+automountServiceAccountToken: false
+---
+# Only get and list on the kinds the review reads. No Secrets and no write verbs.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: {{ .Release.Name }}}
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, nodes, pods, replicationcontrollers, services, serviceaccounts, configmaps, resourcequotas, limitranges]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets, daemonsets]
+    verbs: [get, list]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies, ingresses]
+    verbs: [get, list]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [roles, rolebindings, clusterroles, clusterrolebindings]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: {{ .Release.Name }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ .Release.Name }}}
+subjects:
+  - {kind: ServiceAccount, name: {{ .Release.Name }}, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: {{ .Release.Name }}, namespace: {{ .Release.Namespace }}}
+data:
+  kubeconfig: |
+    apiVersion: v1
+    kind: Config
+    clusters:
+      - {name: cluster, cluster: {server: "https://kubernetes.default.svc", certificate-authority: /var/run/paikata/ca.crt}}
+    users:
+      - {name: agent, user: {tokenFile: /var/run/paikata/token}}
+    contexts:
+      - {name: cluster, context: {cluster: cluster, user: agent}}
+    current-context: cluster
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: {{ .Release.Name }}, namespace: {{ .Release.Namespace }}}
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 86400
+      {{- include "paikata-agent.job" . | nindent 6 }}
+---
+# Reviews right after each install or upgrade instead of waiting for the schedule.
+apiVersion: batch/v1
+kind: Job
+metadata: {name: {{ printf "%s-%d" .Release.Name .Release.Revision }}, namespace: {{ .Release.Namespace }}}
+spec:
+  ttlSecondsAfterFinished: 3600
+  {{- include "paikata-agent.job" . | nindent 2 }}

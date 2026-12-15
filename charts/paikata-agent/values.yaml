@@ -1,0 +1,14 @@
+# Agent token from Paikata: Integrations → Cloud → Kubernetes.
+token: ""
+# Name of an existing Secret with the key `header` set to `Authorization: Bearer <token>`. Overrides `token`.
+existingSecret: ""
+endpoint: https://paikata.com
+schedule: "17 */6 * * *"
+# Render a Namespace that enforces the restricted Pod Security Standard. Leave off with `helm --create-namespace`.
+createNamespace: false
+image:
+  repository: ghcr.io/mokto/paikata
+  tag: v0.7.0@sha256:fae3a76a83f8d228d290c155244e131a3c591800082cb95731095839ccb64cb1
+resources:
+  review: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 1Gi}}
+  upload: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}

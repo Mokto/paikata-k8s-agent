@@ -1,0 +1,33 @@
+name: release
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  chart:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+      - name: Render
+        run: |
+          helm lint charts/paikata-agent --strict --set token=check
+          helm template paikata-agent charts/paikata-agent --namespace paikata --set createNamespace=true > agent.yaml
+          helm package charts/paikata-agent
+      - name: Publish a new chart version
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(helm show chart charts/paikata-agent | awk '$1 == "version:" {print $2}')
+          if gh release view "v$version" >/dev/null 2>&1; then echo "v$version is already released"; exit 0; fi
+          echo "$GH_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          helm push "paikata-agent-$version.tgz" oci://ghcr.io/mokto/charts
+          gh release create "v$version" agent.yaml "paikata-agent-$version.tgz" --title "v$version" --generate-notes

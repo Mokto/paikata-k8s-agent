@@ -5,7 +5,18 @@
     {
       "matchManagers": ["helm-values"],
       "pinDigests": true,
-      "bumpVersion": "patch"
+      "bumpVersions": [
+        {
+          "name": "chart version",
+          "filePatterns": ["{{packageFileDir}}/Chart.yaml"],
+          "matchStrings": ["(^|\\n)version: (?<version>\\S+)"],
+          "bumpType": "patch"
+        }
+      ]
+    },
+    {
+      "matchPackageNames": ["ghcr.io/mokto/paikata"],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
     }
   ]
 }

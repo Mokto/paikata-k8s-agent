@@ -2,7 +2,7 @@ apiVersion: v2
 name: paikata-agent
 description: Read-only Paikata agent that reviews Kubernetes workload settings and RBAC and reports the findings to Paikata
 type: application
-version: 0.1.4
+version: 0.1.5
 home: https://paikata.com
 sources:
   - https://github.com/Mokto/paikata-k8s-agent

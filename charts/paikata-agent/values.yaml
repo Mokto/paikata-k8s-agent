@@ -8,7 +8,7 @@ schedule: "17 */6 * * *"
 createNamespace: false
 image:
   repository: ghcr.io/mokto/paikata
-  tag: v0.15.0@sha256:5a4c6cb3e90a9ec94adf41530b62ca67330d99044e4307a9858f36dc8d26f3cd
+  tag: v0.16.0@sha256:a50afb2b9850a12d60eacaee57e93b387eb7758794995f975a97cfd4608c8816
 resources:
   review: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 1Gi}}
   upload: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}

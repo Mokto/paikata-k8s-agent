@@ -1,6 +1,6 @@
 {{- define "paikata-agent.job" -}}
 backoffLimit: 1
-activeDeadlineSeconds: 1800
+activeDeadlineSeconds: {{ add 1800 (mul 300 (len .Values.web.origins)) }}
 template:
   metadata:
     labels: {app.kubernetes.io/name: paikata-agent, app.kubernetes.io/instance: {{ .Release.Name }}}
@@ -22,10 +22,28 @@ template:
           - {name: work, mountPath: /work}
           - {name: config, mountPath: /etc/paikata, readOnly: true}
           - {name: identity, mountPath: /var/run/paikata, readOnly: true}
+      {{- range $i, $origin := .Values.web.origins }}
+      - name: web-{{ $i }}
+        image: {{ printf "%s:%s" $.Values.image.repository $.Values.image.tag | quote }}
+        args: [web, {{ $origin | quote }}, --out, /work/web-{{ $i }}]
+        env:
+          - {name: HOME, value: /work/home}
+          - {name: TMPDIR, value: /work}
+        securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+        resources: {{ toJson $.Values.resources.web }}
+        volumeMounts:
+          - {name: work, mountPath: /work}
+      {{- end }}
     containers:
       - name: upload
-        image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
-        command: [curl, -fsS, --retry, "3", --retry-all-errors, --max-time, "300", -H, "@/etc/paikata-token/header", -H, "Content-Type: application/json", --data-binary, "@/work/report/findings.json", {{ printf "%s/api/kubernetes/report" (trimSuffix "/" .Values.endpoint) | quote }}]
+        image: {{ printf "%s:%s" .Values.uploadImage.repository .Values.uploadImage.tag | quote }}
+        {{- $endpoint := trimSuffix "/" .Values.endpoint }}
+        {{- $post := list "-fsS" "--retry" "3" "--retry-all-errors" "--max-time" "300" "-H" "@/etc/paikata-token/header" "-H" "Content-Type: application/json" "--data-binary" }}
+        {{- $command := concat (list "curl" "--fail-early") $post (list "@/work/report/findings.json" (printf "%s/api/kubernetes/report" $endpoint)) }}
+        {{- range $i, $_ := .Values.web.origins }}
+        {{- $command = concat $command (list "--next") $post (list (printf "@/work/web-%d/findings.json" $i) (printf "%s/api/kubernetes/web" $endpoint)) }}
+        {{- end }}
+        command: {{ toJson $command }}
         securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
         resources: {{ toJson .Values.resources.upload }}
         volumeMounts:

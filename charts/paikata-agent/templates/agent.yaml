@@ -1,3 +1,16 @@
+{{- $origins := .Values.web.origins | default list }}
+{{- if gt (len $origins) 20 }}{{ fail "web.origins: at most 20 origins" }}{{ end }}
+{{- $seen := dict }}
+{{- range $origins }}
+{{- if not (regexMatch "^https?://[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*(:[0-9]{1,5})?/?$" (toString .)) }}
+{{- fail (printf "web.origins: %q is not a bare http(s):// origin (no credentials, paths, queries or fragments)" (toString .)) }}
+{{- end }}
+{{- $port := regexFind ":[0-9]+/?$" . | trimAll ":/" }}
+{{- if and $port (or (lt (atoi $port) 1) (gt (atoi $port) 65535)) }}{{ fail (printf "web.origins: %q has an invalid port" .) }}{{ end }}
+{{- $key := regexReplaceAll "^(http://[^:/]+):80$|^(https://[^:/]+):443$" (trimSuffix "/" . | lower) "${1}${2}" }}
+{{- if hasKey $seen $key }}{{ fail (printf "web.origins: %q is listed twice" .) }}{{ end }}
+{{- $_ := set $seen $key true }}
+{{- end }}
 {{- if .Values.createNamespace }}
 apiVersion: v1
 kind: Namespace

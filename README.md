@@ -25,9 +25,17 @@ To keep the token out of Helm values, create the Secret yourself with the key `h
 The chart creates:
 
 - a ServiceAccount bound to a ClusterRole with only `get` and `list` on namespaces, nodes, workloads, services, service accounts, ConfigMaps, quotas, network policies, ingresses and RBAC objects. It cannot read Secrets or change anything.
-- a CronJob and a one-off Job. Each run reviews the cluster with a one-hour ServiceAccount token, then a second container, without cluster access, uploads the findings. Both run as non-root with a read-only root filesystem and no capabilities, and meet the restricted Pod Security Standard.
+- a CronJob and a one-off Job. Each run reviews the cluster with a one-hour ServiceAccount token, then a second container, without cluster access, uploads the findings with curl. Both run as non-root with a read-only root filesystem and no capabilities, and meet the restricted Pod Security Standard.
 
 The findings contain resource kinds, namespaces and names, rule identifiers, severities and remediation advice. Manifests and ConfigMap contents stay in the cluster.
+
+## Internal websites
+
+To check sites that Paikata cannot reach, list their origins, such as `https://intranet.example.com` or `http://app.default.svc:8080`, in `web.origins` (up to 20). Each run, the agent crawls every origin with the scanner's passive web baseline: up to about a minute of GET requests, three links deep, without submitting forms or sending attacks. Only the origin and each finding's rule identifier, title and severity are uploaded, not crawled URLs or page content. The results appear in Paikata under **Cloud → Websites**, reported by this cluster. The web containers get no cluster credentials. A GET request can still change state on a badly built site, so list only sites you are authorized to test.
+
+```sh
+helm upgrade paikata-agent oci://ghcr.io/mokto/charts/paikata-agent -n paikata --reuse-values --set 'web.origins={https://intranet.example.com,http://app.default.svc:8080}'
+```
 
 ## Values
 
@@ -38,8 +46,10 @@ The findings contain resource kinds, namespaces and names, rule identifiers, sev
 | `endpoint` | `https://paikata.com` | Paikata address |
 | `schedule` | `17 */6 * * *` | Review schedule |
 | `createNamespace` | `false` | Render the release namespace with restricted Pod Security enforced |
+| `web.origins` | `[]` | HTTP(S) origins to crawl on each run |
 | `image.repository`, `image.tag` | pinned scanner release | Scanner image |
-| `resources.review`, `resources.upload` | | Container resources |
+| `uploadImage.repository`, `uploadImage.tag` | pinned curl release | Upload image |
+| `resources.review`, `resources.web`, `resources.upload` | | Container resources |
 
 ## Upgrade and remove
 
@@ -52,6 +62,6 @@ Without Helm, apply the latest `agent.yaml` again, or remove the agent with `kub
 
 ## Releases
 
-Renovate bumps the pinned scanner image and the chart's patch version, and merges the update once CI passes. CI installs the chart in a kind cluster with `test/e2e.sh` and requires a complete report with findings. Each merge to `main` with a new chart version publishes the chart to `oci://ghcr.io/mokto/charts/paikata-agent` and attaches the rendered `agent.yaml` to a GitHub release. Installed agents update only when you upgrade them.
+Renovate bumps the pinned scanner image and the chart's patch version, and merges the update once CI passes. CI installs the chart in a kind cluster with `test/e2e.sh` and requires complete cluster and web reports with findings. Each merge to `main` with a new chart version publishes the chart to `oci://ghcr.io/mokto/charts/paikata-agent` and attaches the rendered `agent.yaml` to a GitHub release. Installed agents update only when you upgrade them.
 
 To run the check yourself, point `kubectl` at a disposable cluster and run `test/e2e.sh`.
